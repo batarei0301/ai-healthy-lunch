@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI健康ランチ診断｜栄養チェック</title>
+<style>
+:root{--green:#24734b;--pale:#eaf5ed;--ink:#20332a;--muted:#617168}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{max-width:760px;margin:20px auto;padding:15px}
+header{background:linear-gradient(135deg,#e1f2e5,#f4f8e9);border-radius:22px;padding:25px 21px}
+.kicker{color:var(--green);font-weight:800;letter-spacing:.08em;font-size:.8rem}
+h1{font-size:clamp(1.7rem,6vw,2.35rem);margin:8px 0;color:#205c39}
+header p{line-height:1.7;margin:8px 0 0}
+.panel{background:white;border:1px solid #e1e9e2;border-radius:18px;padding:19px;margin:14px 0;box-shadow:0 4px 16px #173b2410}
+h2{font-size:1.15rem;margin:0 0 14px}
+label{display:block;font-weight:750;margin:14px 0 7px}
+select{width:100%;padding:13px;border:1px solid #cbd8ce;border-radius:12px;background:white;font-size:1rem;color:var(--ink)}
+button{width:100%;padding:15px;border:0;border-radius:13px;background:var(--green);color:white;font-size:1.02rem;font-weight:800;margin-top:16px;cursor:pointer}
+button.secondary{background:white;color:var(--green);border:1px solid var(--green)}
+.total{display:flex;justify-content:space-between;align-items:center;padding:14px;background:var(--pale);border-radius:12px;margin-top:18px;font-weight:700}
+#amount{font-size:1.5rem;color:var(--green)}
+.result{display:none}
+.score{text-align:center;background:var(--pale);border-radius:14px;padding:18px}
+.score strong{display:block;font-size:2.15rem;color:var(--green)}
+.tag{display:inline-block;padding:5px 10px;border-radius:99px;background:#edf4ee;color:var(--green);font-weight:700;font-size:.82rem}
+.nutrients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.metric{background:#f5f8f5;border-radius:12px;padding:13px}
+.metric span{display:block;color:var(--muted);font-size:.82rem}
+.metric strong{font-size:1.25rem}
+.metric small{color:var(--muted)}
+.note{font-size:.83rem;color:var(--muted);line-height:1.65}
+.result p{line-height:1.7}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:16px}
+@media(min-width:600px){.nutrients{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="kicker">HEALTHY LUNCH CHALLENGE</div>
+ <h1>🍱 AI健康ランチ診断</h1>
+ <p>500円以内で、健康を意識した昼食を完成させよう！<br>食品を選ぶと、合計金額と栄養成分の目安をチェックできます。</p>
+</header>
+<section class="panel">
+ <h2>🥢 STEP 1　昼食を選ぼう</h2>
+ <label for="staple">🍚 主食</label><select id="staple"></select>
+ <label for="mainDish">🍗 主菜</label><select id="mainDish"></select>
+ <label for="side">🥗 副菜</label><select id="side"></select>
+ <label for="drink">🥛 飲み物</label><select id="drink"></select>
+ <div class="total"><span>合計金額（予算500円）</span><span id="amount">--円</span></div>
+ <button id="diagnose">🤖 栄養バランスをチェック！</button>
+</section>
+<section class="panel result" id="result" aria-live="polite">
+ <h2>🤖 STEP 2　ランチ診断結果</h2>
+ <div class="score"><span class="tag">授業用・簡易チェック</span><strong id="score">--点</strong><span id="budget"></span></div>
+ <h2 style="margin-top:20px">📊 栄養成分（選んだ食品の合計目安）</h2>
+ <div class="nutrients">
+  <div class="metric"><span>エネルギー</span><strong id="kcal">--</strong><small> kcal</small></div>
+  <div class="metric"><span>たんぱく質</span><strong id="protein">--</strong><small> g</small></div>
+  <div class="metric"><span>脂質</span><strong id="fat">--</strong><small> g</small></div>
+  <div class="metric"><span>炭水化物</span><strong id="carbs">--</strong><small> g</small></div>
+  <div class="metric"><span>食塩相当量</span><strong id="salt">--</strong><small> g</small></div>
+ </div>
+ <h2 style="margin-top:22px">💬 アドバイス</h2><p id="feedback"></p>
+ <h2>🧠 考えてみよう</h2><p id="question">この食事の良いところと、改善できるところはどこだろう？</p>
+ <p class="note">※栄養成分・価格は教材用の概算値です。商品・量・調理方法によって実際の値は異なります。特定の年齢・性別・活動量に必要な摂取量を判定するものではありません。点数も学習用の簡易評価であり、医学的・栄養学的な評価ではありません。</p>
+ <button class="secondary" id="reset">食品を選び直す</button>
+</section>
+<footer>食生活と健康｜授業用教材</footer>
+</main>
+<script>
+const data={
+ staple:[
+  ["おにぎり（鮭）",150,190,4.5,1.5,36,0.8],["おにぎり（梅）",130,175,3.2,0.5,39,1.2],
+  ["食パン2枚",140,260,9,4,46,1.3],["サンドイッチ（たまご）",230,310,11,17,27,1.5],
+  ["ざるそば",250,290,10,2,54,2.0],["焼きそば",280,430,12,16,58,2.8],
+  ["ご飯（小盛り）",120,210,3.2,0.4,46,0]
+ ],
+ mainDish:[
+  ["ゆで卵",100,75,6.5,5.2,0.2,0.2],["サラダチキン",230,110,23,1.5,1,1.2],
+  ["焼き魚",250,160,19,9,0.2,1.0],["納豆",110,90,7.4,4.5,5.4,0.6],
+  ["豆腐バー",180,100,10,6,2,0.5],["なし",0,0,0,0,0,0]
+ ],
+ side:[
+  ["野菜サラダ",150,45,1.5,2.5,5,0.4],["ひじきの煮物",140,75,3,3,9,1.0],
+  ["野菜スープ",130,55,2,2,7,1.0],["ほうれん草のおひたし",120,25,2.5,0.3,3,0.5],
+  ["カット野菜",100,20,1,0.2,4,0.1],["なし",0,0,0,0,0,0]
+ ],
+ drink:[
+  ["水",0,0,0,0,0,0],["お茶",0,0,0,0,0,0],["牛乳（200ml）",150,130,6.8,7.6,9.9,0.2],
+  ["野菜ジュース",130,70,1.0,0.2,16,0.2],["果汁飲料",120,90,0.2,0,22,0]
+ ]
+};
+// array: name, price, kcal, protein, fat, carbs, salt
+const ids=["staple","mainDish","side","drink"];
+function fillSelect(id,items){const el=document.getElementById(id);items.forEach((x,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${x[0]}（${x[1]}円）`;el.appendChild(o)})}
+ids.forEach(id=>fillSelect(id,data[id]));
+function selected(){return ids.map(id=>data[id][Number(document.getElementById(id).value)])}
+function totals(){return selected().reduce((a,x)=>({price:a.price+x[1],kcal:a.kcal+x[2],protein:a.protein+x[3],fat:a.fat+x[4],carbs:a.carbs+x[5],salt:a.salt+x[6]}),{price:0,kcal:0,protein:0,fat:0,carbs:0,salt:0})}
+function update(){const t=totals();const el=document.getElementById("amount");el.textContent=t.price+"円";el.style.color=t.price>500?"#b33":"#24734b"}
+ids.forEach(id=>document.getElementById(id).addEventListener("change",()=>{update();document.getElementById("result").style.display="none"}));
+document.getElementById("diagnose").addEventListener("click",()=>{
+ const t=totals(),s=selected();const hasMain=s[1][1]>0,hasSide=s[2][1]>0;
+ const score=25+(hasMain?25:0)+(hasSide?25:0)+(s[3][0]==="水"||s[3][0]==="お茶"?15:5)+(t.price<=500?10:0);
+ let msg;
+ if(t.price>500)msg="予算を超えています。食品の組み合わせを工夫して、500円以内を目指しましょう。";
+ else if(!hasMain)msg="主菜がありません。卵・魚・肉・大豆製品などを取り入れると、たんぱく質を補いやすくなります。";
+ else if(!hasSide)msg="副菜を追加してみましょう。野菜や海藻などを取り入れると、ビタミンや食物繊維を補いやすくなります。";
+ else if(t.salt>=3)msg="食塩相当量がやや多めの組み合わせです。汁物や味付けの重なりに注目してみましょう。";
+ else msg="主食・主菜・副菜がそろっています。食品の種類や量、食事全体の栄養バランスにも目を向けてみましょう。";
+ document.getElementById("score").textContent=score+"点";
+ document.getElementById("budget").textContent=t.price<=500?"予算内："+t.price+"円":"予算オーバー："+t.price+"円";
+ document.getElementById("kcal").textContent=Math.round(t.kcal);
+ document.getElementById("protein").textContent=t.protein.toFixed(1);
+ document.getElementById("fat").textContent=t.fat.toFixed(1);
+ document.getElementById("carbs").textContent=t.carbs.toFixed(1);
+ document.getElementById("salt").textContent=t.salt.toFixed(1);
+ document.getElementById("feedback").textContent=msg;
+ document.getElementById("result").style.display="block";
+ document.getElementById("result").scrollIntoView({behavior:"smooth",block:"start"});
+});
+document.getElementById("reset").addEventListener("click",()=>{ids.forEach(id=>document.getElementById(id).selectedIndex=0);update();document.getElementById("result").style.display="none";document.querySelector("header").scrollIntoView({behavior:"smooth"})});
+update();
+</script>
+</body></html>
